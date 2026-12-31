@@ -1,0 +1,50 @@
+name: Build CoopPrototype
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Prey Coop repository
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Chairloader SDK
+        uses: actions/checkout@v4
+        with:
+          repository: thelivingdiamond/Chairloader
+          ref: 97899fbd86ab183a08ed579d6f95ed40262c7e15
+          path: external/Chairloader
+
+      - name: Cache Podman image & xwin SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            _xwin-cache
+            _deps
+          key: msvc-xwin-${{ hashFiles('BuildTools/Containerfile', 'build-msvc.sh') }}
+          restore-keys: |
+            msvc-xwin-
+
+      - name: Build CoopPrototype via Podman
+        env:
+          CHAIRLOADER_COMMON_PATH: ${{ github.workspace }}/external/Chairloader/Common
+          BUILD_JOBS: 2
+        run: |
+          chmod +x ./build-msvc.sh
+          ./build-msvc.sh
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoopPrototype-Release
+          path: |
+            CoopPrototype/CoopPrototype.dll
+            CoopPrototype/CoopPrototype.pdb
+            CoopPrototype/CoopPrototype.map
+          if-no-files-found: error
